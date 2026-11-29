@@ -6,10 +6,11 @@ MAX_YOUTUBE_RECOVERY_RETRIES = 5
 MAX_SUBTITLE_RECOVERY_RETRIES = 5
 MAX_MEDIA_TOKEN_ROUNDS = 6
 MAX_MEDIA_ATTEMPTS_PER_ROUND = 4
+MEDIA_RECOVERY_FAILURES = frozenset({"media_403", "sabr_stalled"})
 
 
 def next_media_attempt(round_number: int, attempt_number: int):
-    """媒体 403 的下一次尝试；轮次和次数均从 1 开始。"""
+    """媒体 403 或 SABR 卡流的下一次尝试；轮次和次数均从 1 开始。"""
     if attempt_number < MAX_MEDIA_ATTEMPTS_PER_ROUND:
         return round_number, attempt_number + 1
     if round_number < MAX_MEDIA_TOKEN_ROUNDS:
@@ -18,6 +19,7 @@ def next_media_attempt(round_number: int, attempt_number: int):
 
 RECOVERABLE_FAILURES = frozenset({
     "media_403",
+    "sabr_stalled",
     "dns_resolution",
     "pot_startup",
     "pot_generation",
@@ -26,6 +28,7 @@ RECOVERABLE_FAILURES = frozenset({
 
 RECOVERY_MESSAGES = {
     "media_403": "HTTP 403，正在重新解析下载地址并自动重试",
+    "sabr_stalled": "流传输停滞，正在重新解析下载地址并自动重试",
     "dns_resolution": "DNS 解析失败，正在自动重试",
     "pot_startup": "PO Token 组件启动超时，正在自动重试",
     "pot_generation": "PO Token 生成失败，正在自动重试",
@@ -36,6 +39,7 @@ FAILURE_TITLES = {
     "login_required": "YouTube 要求登录验证",
     "cookies_unavailable": "无法读取 Firefox Cookies",
     "media_403": "媒体下载被拒绝（HTTP 403）",
+    "sabr_stalled": "SABR 流传输停滞",
     "dns_resolution": "DNS 解析失败",
     "pot_startup": "PO Token 组件启动超时",
     "pot_generation": "PO Token 生成失败",
@@ -50,6 +54,7 @@ FAILURE_ADVICE = {
     "login_required": "请先在 Firefox 登录 YouTube，再重新开始播放列表下载。",
     "cookies_unavailable": "请确认已安装 Firefox，并使用标准配置文件登录过 YouTube。",
     "media_403": "请稍后重试；若持续失败，检查 Firefox 登录状态并尝试更换出口网络。",
+    "sabr_stalled": "请稍后重新下载；若持续停滞，更新 SABR 内核并保留完整日志排查。",
     "dns_resolution": "请检查网络、VPN、代理和 DNS 设置后重试。",
     "pot_startup": "请重启软件；若仍失败，检查 Deno 与 bgutil Provider 是否完整且版本配套。",
     "pot_generation": "请稍后重试；若持续失败，更新 yt-dlp 与整套 bgutil Provider 后再测试。",
@@ -85,6 +90,9 @@ def classify_youtube_failure(output: str, error: str) -> str | None:
         or "unable to download video data" in combined
     ):
         return "media_403"
+
+    if "stream stalled; no activity detected in " in combined:
+        return "sabr_stalled"
 
     if any(marker in combined for marker in (
         "failed to resolve",

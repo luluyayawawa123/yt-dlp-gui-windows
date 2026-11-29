@@ -16,6 +16,7 @@ from .youtube_recovery import (
     next_media_attempt,
     MAX_MEDIA_TOKEN_ROUNDS,
     MAX_MEDIA_ATTEMPTS_PER_ROUND,
+    MEDIA_RECOVERY_FAILURES,
 )
 from .subtitle_selection import (
     build_subtitle_download_args,
@@ -725,7 +726,7 @@ class Downloader(QObject):
             return None
 
         reason = self._classify_youtube_failure(output, error)
-        if reason == 'media_403' and self._uses_media_token_rounds(process):
+        if reason in MEDIA_RECOVERY_FAILURES and self._uses_media_token_rounds(process):
             return reason if next_media_attempt(
                 int(process.property('media_round') or 1),
                 int(process.property('media_attempt') or 1),
@@ -766,7 +767,7 @@ class Downloader(QObject):
         title = process.property("title") or "未知视频"
         media_round = int(process.property('media_round') or 1)
         media_attempt = int(process.property('media_attempt') or 1)
-        media_recovery = recovery_reason == 'media_403' and self._uses_media_token_rounds(process)
+        media_recovery = recovery_reason in MEDIA_RECOVERY_FAILURES and self._uses_media_token_rounds(process)
         refreshed_token = False
 
         if process.property('cancel_requested'):
@@ -830,7 +831,8 @@ class Downloader(QObject):
         if media_recovery:
             context = self._announce_media_attempt(task_id, media_round, media_attempt)
             action = '已清除旧 Token，将重新获取并续传' if refreshed_token else '重新解析地址并续传'
-            message = f'{context}：HTTP 403，{action}'
+            cause = '流传输停滞' if recovery_reason == 'sabr_stalled' else 'HTTP 403'
+            message = f'{context}：{cause}，{action}'
         else:
             message = f"{recovery_message}（{attempt_number}/{total_attempts}）..."
         self.output_received.emit(task_id, message)
@@ -1216,7 +1218,7 @@ class Downloader(QObject):
                 if process.property('token_refresh_error'):
                     error_msg = process.property('token_refresh_error')
                 elif (self._uses_media_token_rounds(process)
-                      and self._classify_youtube_failure(output, error) == 'media_403'):
+                      and self._classify_youtube_failure(output, error) in MEDIA_RECOVERY_FAILURES):
                     error_msg = (f'第{int(process.property("media_round") or 1)}/{MAX_MEDIA_TOKEN_ROUNDS}轮 '
                                  f'第{int(process.property("media_attempt") or 1)}/{MAX_MEDIA_ATTEMPTS_PER_ROUND}次失败：{error_msg}')
                 self.download_finished.emit(False, error_msg, title, task_id)
@@ -1254,6 +1256,10 @@ class Downloader(QObject):
         if media_403:
             return ("视频下载失败（HTTP 403）；字幕也下载失败"
                     if subtitle_failed else failure_title("media_403"))
+
+        if "stream stalled; no activity detected in " in error_lower:
+            return ("SABR 流传输停滞；字幕也下载失败"
+                    if subtitle_failed else failure_title("sabr_stalled"))
 
         if "did not get any data blocks" in error_lower and any(marker in error_lower for marker in (
             "_write_subtitles",

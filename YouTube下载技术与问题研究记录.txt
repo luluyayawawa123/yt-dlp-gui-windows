@@ -1,5 +1,5 @@
 YouTube 下载技术与问题研究记录
-最近更新：2026-11-25
+最近更新：2026-11-29
 
 文档用途
 
@@ -9,6 +9,8 @@ YouTube 下载技术与问题研究记录
 
 普通下载：mweb + Firefox Cookies + bgutil PO Token。
 完整链条：Firefox 登录信息 → yt-dlp 的 mweb 客户端 → bgutil Provider 插件 → Deno 运行 generate_once.ts → bgutils-js/BotGuard 生成 PO Token → yt-dlp 获取视频与音频地址 → FFmpeg 合并。
+
+2026-11-29（v1.1.13）新增 SABR 卡流恢复：仅识别明确报错 Stream stalled; no activity detected in ...，普通下载和播放列表均接入现有媒体恢复流程。卡流与媒体 403 共用六轮四次计数，不额外增加一套上限；同轮重新解析地址并续传，换轮刷新当前视频 Token，保留原下载参数与已有文件。界面和日志显示“流传输停滞”及轮次，次数耗尽后正常报告失败；取消后不再重启。DNS、字幕清单和字幕文件补试规则不因本次修改改变。
 
 普通下载开始新任务或手动点击“下载重试”时，都会清除该视频的旧 Token 缓存并预热 Deno/bgutil，从第 1 轮第 1 次重新开始；已有文件保留供断点续传。媒体 403 恢复最初采用 3 轮、每轮 3 次，已随 v1.1.10 发布；2026-11-13 本地代码调整为最多 6 轮、每轮 4 次（均含首次，共最多 24 次尝试）。同轮复用 Token，每次重新解析地址并尝试断点续传；本轮耗尽且仍为媒体 403 时，仅清理当前视频缓存，下一轮重新请求 Token，最多自动清理 5 次。任务卡片只在重试过程中显示轮次、次数，恢复下载后正常显示进度、速度和剩余时间；取消即停止，缓存清理失败不继续换轮。DNS 等其他错误、字幕补救及播放列表规则不变。新上限通过 52 项回归测试，实测记录见后文。
 
@@ -58,6 +60,10 @@ Issue #8 样本 bDcpG7rThMw 已能列出 SABR 音视频格式，本次清单最�
 https://github.com/yt-dlp/yt-dlp/issues/18123
 https://github.com/yt-dlp/yt-dlp/releases/tag/2026.11.23
 https://github.com/bashonly/yt-dlp/releases/tag/sabr
+
+5. 2026-11-29 SABR 卡流停止，手动重试后恢复
+样本 Qryi1_-NiYs：已取得 Token，通过 SABR 请求 399 视频和 140-1 音频。服务器曾要求刷新下载地址，随后内核报 Stream stalled; no activity detected in 3 consecutive requests，停止下载。这里的三次是连续请求没有取得有效进展的检测，不等同于常规断网重试三次；日志未显示 403 或 DNS 错误。旧 GUI 未识别这种错误，因此没有自动重新启动下载。用户反馈手动点击“下载重试”后正常下载；提供的文件只有失败日志，无法据此判定卡流根因为 Token、服务器还是其他因素。
+v1.1.13 将该错误单独分类为 sabr_stalled，加入上述有上限的自动恢复。已用与真实日志一致的报错验证普通下载和播放列表分支，包括与 403 交替时共用次数、仅在换轮刷新 Token、保留原输出参数、取消及缓存清理失败时停止；同时通过原有字幕、DNS 和下载显示回归。本次修改未更换内核。2026-11-29 用户确认修改后测试成功，随后安排打包发布；未另行提供这次测试的完整日志，不扩展记录为所有卡流场景均已解决。
 
 相关历史记录：
 https://github.com/Brainicism/bgutil-ytdlp-pot-provider/issues/242

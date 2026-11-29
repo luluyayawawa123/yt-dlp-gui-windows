@@ -10,6 +10,7 @@ from core.youtube_recovery import (
     MAX_YOUTUBE_RECOVERY_RETRIES,
     MAX_MEDIA_TOKEN_ROUNDS,
     MAX_MEDIA_ATTEMPTS_PER_ROUND,
+    MEDIA_RECOVERY_FAILURES,
     RECOVERY_MESSAGES,
     classify_youtube_failure,
     extract_failure_detail,
@@ -740,6 +741,7 @@ class PlaylistWindow(QMainWindow):
             "login_required",
             "cookies_unavailable",
             "media_403",
+            "sabr_stalled",
             "dns_resolution",
             "pot_startup",
             "pot_generation",
@@ -1196,7 +1198,7 @@ class PlaylistWindow(QMainWindow):
             self._active_download_start.get("subtitle_only_mode")
         )
         media_recovery = (
-            failure_code == "media_403"
+            failure_code in MEDIA_RECOVERY_FAILURES
             and not task_subtitle_only
             and not self._process_is_subtitle_retry
         )
@@ -1279,7 +1281,8 @@ class PlaylistWindow(QMainWindow):
                     "将刷新当前视频 Token 并续传"
                     if refresh_media_token else "重新解析地址并续传"
                 )
-                message = f"{context}：HTTP 403，{action}"
+                cause = "流传输停滞" if failure_code == "sabr_stalled" else "HTTP 403"
+                message = f"{context}：{cause}，{action}"
                 self.status_label.setText(message)
                 self._append_output_log(f"⚠️ {message}")
             else:
