@@ -1,5 +1,5 @@
 YouTube 下载技术与问题研究记录
-最近更新：2026-11-29
+最近更新：2026-11-30
 
 文档用途
 
@@ -24,10 +24,14 @@ YouTube 下载技术与问题研究记录
 
 当前内置组件：
 yt-dlp：bashonly/yt-dlp@sabr 实验构建 2026.11.24.214335，纳入 v1.1.12。用户于 2026-11-25 通过“更新SABR内核.bat”升级，本地 --version 已核实。此前使用 2026.10.27.135913（b7685f01f）。继续保留 SABR 支持，不切换为 Stable/Nightly；客户端、Firefox Cookies、PO Token 方案和 GUI 下载逻辑未因本次内核升级改变。
-bgutil-ytdlp-pot-provider server：2.0.0
-bgutil-ytdlp-pot-provider 插件：2.0.0
+bgutil-ytdlp-pot-provider server：2.0.2
+bgutil-ytdlp-pot-provider 插件：2.0.2
 bgutils-js：4.0.3
 Deno：2.9.7
+
+2026-11-30（v1.1.14）：从官方 2.0.2 标签同步 Provider server 源码、依赖锁文件及同版插件，并按 package-lock.json 重建运行依赖。2.0.1/2.0.2 主要修复第三方依赖的已知安全问题（上游 PR #270、#271、#273），没有声明根治本项目偶发 403 或 SABR 卡流。本次不更换内核、客户端、Cookies 方案，也不修改视频、字幕、播放列表及重试逻辑。官方发布：https://github.com/Brainicism/bgutil-ytdlp-pot-provider/releases/tag/2.0.2
+
+升级验证：90 项离线回归通过，软件实际预热调用成功。使用现有 SABR 内核、mweb 和 Firefox Cookies 对 nM1knQFYKy0 联网模拟解析成功，日志确认加载 script-deno 2.0.2、取得 GVS 和字幕 Token，并选出 401+140 视频音频格式及字幕信息。随后重新打包绿色版，包内组件启动检查通过；2026-11-30 用户实测确认可正常下载，同意发布 v1.1.14。
 
 二、历史问题与解决结果
 

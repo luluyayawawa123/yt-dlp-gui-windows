@@ -1,7 +1,7 @@
 bgutil-ytdlp-pot-provider 维护说明
 ==============================
 
-当前内置版本（2026-09-21）：官方 Provider server 和插件均为 2.0.0，bgutils-js 为 4.0.3，随软件携带的 Deno 为 2.9.7。
+当前内置版本（2026-11-30，v1.1.14）：官方 Provider server 和插件均为 2.0.2，bgutils-js 为 4.0.3，随软件携带的 Deno 为 2.9.7。本次按官方锁文件更新运行依赖，主要纳入安全修复，不改变获取 Token 的调用方式。
 
 一、组件与位置
 --------------
@@ -18,7 +18,7 @@ server 与插件必须版本配套，不要只替换其中一个，也不要单�
 官方仓库：https://github.com/Brainicism/bgutil-ytdlp-pot-provider
 官方发布：https://github.com/Brainicism/bgutil-ytdlp-pot-provider/releases
 
-1. 先查看目标版本的官方 README 和运行要求。2.0.0 要求 yt-dlp 不低于 2025.05.22、Deno 不低于 2.0.0；用 npm 安装依赖时，Node.js 需为 22 或更新版本。
+1. 先查看目标版本的官方 README 和运行要求。2.0.2 要求 yt-dlp 不低于 2025.05.22、Deno 不低于 2.0.0；用 npm 安装依赖时，Node.js 需为 22 或更新版本。
 2. 从同一个版本标签取得 server 源码和发布附件 bgutil-ytdlp-pot-provider.zip，分别替换到上面列出的两个位置。
 3. 在项目的 server 目录运行 npm.cmd ci --omit=dev --no-fund --no-audit。它会根据官方 package-lock.json 重建 node_modules，不必手动删除旧目录。
 4. 确认插件与脚本显示的版本一致，再分别测试普通下载、播放列表下载和绿色版。
