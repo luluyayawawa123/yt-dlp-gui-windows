@@ -831,7 +831,11 @@ class Downloader(QObject):
         if media_recovery:
             context = self._announce_media_attempt(task_id, media_round, media_attempt)
             action = '已清除旧 Token，将重新获取并续传' if refreshed_token else '重新解析地址并续传'
-            cause = '流传输停滞' if recovery_reason == 'sabr_stalled' else 'HTTP 403'
+            cause = {
+                'media_403': 'HTTP 403',
+                'sabr_stalled': '流传输停滞',
+                'sabr_token_invalid': 'SABR Token 无效',
+            }[recovery_reason]
             message = f'{context}：{cause}，{action}'
         else:
             message = f"{recovery_message}（{attempt_number}/{total_attempts}）..."
@@ -1260,6 +1264,10 @@ class Downloader(QObject):
         if "stream stalled; no activity detected in " in error_lower:
             return ("SABR 流传输停滞；字幕也下载失败"
                     if subtitle_failed else failure_title("sabr_stalled"))
+
+        if self._classify_youtube_failure('', error) == "sabr_token_invalid":
+            return ("SABR Token 无效；字幕也下载失败"
+                    if subtitle_failed else failure_title("sabr_token_invalid"))
 
         if "did not get any data blocks" in error_lower and any(marker in error_lower for marker in (
             "_write_subtitles",

@@ -6,11 +6,11 @@ MAX_YOUTUBE_RECOVERY_RETRIES = 5
 MAX_SUBTITLE_RECOVERY_RETRIES = 5
 MAX_MEDIA_TOKEN_ROUNDS = 6
 MAX_MEDIA_ATTEMPTS_PER_ROUND = 4
-MEDIA_RECOVERY_FAILURES = frozenset({"media_403", "sabr_stalled"})
+MEDIA_RECOVERY_FAILURES = frozenset({"media_403", "sabr_stalled", "sabr_token_invalid"})
 
 
 def next_media_attempt(round_number: int, attempt_number: int):
-    """媒体 403 或 SABR 卡流的下一次尝试；轮次和次数均从 1 开始。"""
+    """媒体可恢复故障的下一次尝试；轮次和次数均从 1 开始。"""
     if attempt_number < MAX_MEDIA_ATTEMPTS_PER_ROUND:
         return round_number, attempt_number + 1
     if round_number < MAX_MEDIA_TOKEN_ROUNDS:
@@ -20,6 +20,7 @@ def next_media_attempt(round_number: int, attempt_number: int):
 RECOVERABLE_FAILURES = frozenset({
     "media_403",
     "sabr_stalled",
+    "sabr_token_invalid",
     "dns_resolution",
     "pot_startup",
     "pot_generation",
@@ -29,6 +30,7 @@ RECOVERABLE_FAILURES = frozenset({
 RECOVERY_MESSAGES = {
     "media_403": "HTTP 403，正在重新解析下载地址并自动重试",
     "sabr_stalled": "流传输停滞，正在重新解析下载地址并自动重试",
+    "sabr_token_invalid": "SABR Token 无效，正在重新解析下载地址并自动重试",
     "dns_resolution": "DNS 解析失败，正在自动重试",
     "pot_startup": "PO Token 组件启动超时，正在自动重试",
     "pot_generation": "PO Token 生成失败，正在自动重试",
@@ -40,6 +42,7 @@ FAILURE_TITLES = {
     "cookies_unavailable": "无法读取 Firefox Cookies",
     "media_403": "媒体下载被拒绝（HTTP 403）",
     "sabr_stalled": "SABR 流传输停滞",
+    "sabr_token_invalid": "SABR Token 无效",
     "dns_resolution": "DNS 解析失败",
     "pot_startup": "PO Token 组件启动超时",
     "pot_generation": "PO Token 生成失败",
@@ -55,6 +58,7 @@ FAILURE_ADVICE = {
     "cookies_unavailable": "请确认已安装 Firefox，并使用标准配置文件登录过 YouTube。",
     "media_403": "请稍后重试；若持续失败，检查 Firefox 登录状态并尝试更换出口网络。",
     "sabr_stalled": "请稍后重新下载；若持续停滞，更新 SABR 内核并保留完整日志排查。",
+    "sabr_token_invalid": "请重新下载；若持续失败，检查 PO Token 组件和 SABR 内核更新，并保留完整日志排查。",
     "dns_resolution": "请检查网络、VPN、代理和 DNS 设置后重试。",
     "pot_startup": "请重启软件；若仍失败，检查 Deno 与 bgutil Provider 是否完整且版本配套。",
     "pot_generation": "请稍后重试；若持续失败，更新 yt-dlp 与整套 bgutil Provider 后再测试。",
@@ -93,6 +97,9 @@ def classify_youtube_failure(output: str, error: str) -> str | None:
 
     if "stream stalled; no activity detected in " in combined:
         return "sabr_stalled"
+
+    if "this stream requires a gvs po token to continue and the one provided is invalid" in combined:
+        return "sabr_token_invalid"
 
     if any(marker in combined for marker in (
         "failed to resolve",

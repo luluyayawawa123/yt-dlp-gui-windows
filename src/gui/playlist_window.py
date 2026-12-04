@@ -1281,7 +1281,11 @@ class PlaylistWindow(QMainWindow):
                     "将刷新当前视频 Token 并续传"
                     if refresh_media_token else "重新解析地址并续传"
                 )
-                cause = "流传输停滞" if failure_code == "sabr_stalled" else "HTTP 403"
+                cause = {
+                    "media_403": "HTTP 403",
+                    "sabr_stalled": "流传输停滞",
+                    "sabr_token_invalid": "SABR Token 无效",
+                }[failure_code]
                 message = f"{context}：{cause}，{action}"
                 self.status_label.setText(message)
                 self._append_output_log(f"⚠️ {message}")
