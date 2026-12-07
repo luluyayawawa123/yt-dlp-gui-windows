@@ -1,5 +1,5 @@
 YouTube 下载技术与问题研究记录
-最近更新：2026-12-04
+最近更新：2026-12-07
 
 文档用途
 
@@ -9,6 +9,12 @@ YouTube 下载技术与问题研究记录
 
 普通下载：mweb + Firefox Cookies + bgutil PO Token。
 完整链条：Firefox 登录信息 → yt-dlp 的 mweb 客户端 → bgutil Provider 插件 → Deno 运行 generate_once.ts → bgutils-js/BotGuard 生成 PO Token → yt-dlp 获取视频与音频地址 → FFmpeg 合并。
+
+2026-12-07（v1.1.16）联合实验：SABR 内核更新为 2026.12.06.131809，SHA256 为 ddd336ff1aee2d3d5d4323c1914d9f07285167e356fcc8ff947da99f28741c4a，与维护者发布资产一致；Provider 2.0.2 的 session_manager.ts 提前应用上游 PR #287（b0b36eafd338aeb0dd54bd83c3715537b34709d6），始终用 JSDOM navigator 替换 Deno 自带属性。插件、依赖、客户端、Cookies 及 GUI 下载重试规则不变。#287 截至当日尚未合并，后续升级 Provider 时应核对补丁是否被覆盖或已被官方纳入；两项同时实验，不能将后续改善单独归因于其中一项。
+
+线索来自 Provider Issue #285 / PR #287：报告者称部分 Token 在视频前 60 秒可用，之后被拒绝，怀疑运行时 navigator 未正确替换。用户今日 Linode 美国出口日志 679I2tcj4uc 连续四次 SABR Token 无效，播放时间均停在约 60.840 秒；第四次还出现 DNS 解析失败，随后软件进入第二轮第一次。用户后来反馈经过长时间重试恢复下载，说明 v1.1.15 外层恢复生效，但等待体验差。这个样本与上游线索吻合，不认定为已经证实的唯一根因，也不把 Token 和 DNS 归为同一故障。入口：https://github.com/Brainicism/bgutil-ytdlp-pot-provider/issues/285 及 https://github.com/Brainicism/bgutil-ytdlp-pot-provider/pull/287
+
+本次验证：93 项离线回归通过；Deno 真实导入 SessionManager 后确认 navigator 已替换为 JSDOM 对象，重复初始化也正常。同一视频 679I2tcj4uc、mweb + Firefox Cookies 强制 SABR，480P（397+140-20）完整下载合并并通过 FFmpeg 全文件解码；最高 MP4（401+140-20）越过原 60.840 秒卡点，随后下载合并完成、进程退出码 0。两次测试没有报告 Token 无效或 403。用户要求停止测试时，最高 MP4 进程已结束；测试视频和完整日志随后全部清理。这验证了本次组合的兼容性，不等于已证实偶发故障永久消失，也没有独立区分补丁、内核及既有 Token 缓存的影响。同日按用户要求打包 v1.1.16，核对包内 EXE 版本、内核 SHA256、补丁源码一致，包内 Provider 启动检查通过。
 
 2026-12-04（v1.1.15）补齐 SABR Token 无效恢复：用户日志 HHCaxBful4w 在视频约 13% 时出现 This stream requires a GVS PO Token to continue and the one provided is invalid。内核已绕过缓存请求 Token 并重试 5 次，但仍以 PoTokenError 退出。软件此前只识别媒体 403 和 Stream stalled，未识别这种明确错误，因此没有继续外层恢复；用完整日志验证得到分类为空。本次新增独立分类 sabr_token_invalid，普通下载与播放列表接入现有六轮四次媒体恢复，共用上限，同轮重新解析续传、换轮清理当前视频 Token；界面和失败摘要显示“SABR Token 无效”。不修改内核、Provider、画质、Cookies 或字幕下载规则。93 项离线回归通过，覆盖三种媒体错误交替、上限、换轮刷新、取消及缓存清理失败；已用用户完整日志确认新分类可触发恢复，尚未实测同一网络故障下续传成功。
 
@@ -27,8 +33,8 @@ YouTube 下载技术与问题研究记录
 普通下载中的“斗地主模式”：web_safari + Firefox Cookies + HLS，不使用 PO Token；2026-11-13 去掉人为设置的 1080P 上限，使用 b[protocol^=m3u8]，只选同时带画面和声音的最高可用 HLS 格式。官方对 web_safari 的说明列出的预合并 HLS 画质最高为 1080P，取消筛选上限不代表能获取 4K。勾选字幕时也会尝试自动字幕。它只是高画质方案失效时的临时兜底。
 
 当前内置组件：
-yt-dlp：bashonly/yt-dlp@sabr 实验构建 2026.11.24.214335，纳入 v1.1.12。用户于 2026-11-25 通过“更新SABR内核.bat”升级，本地 --version 已核实。此前使用 2026.10.27.135913（b7685f01f）。继续保留 SABR 支持，不切换为 Stable/Nightly；客户端、Firefox Cookies、PO Token 方案和 GUI 下载逻辑未因本次内核升级改变。
-bgutil-ytdlp-pot-provider server：2.0.2
+yt-dlp：bashonly/yt-dlp@sabr 实验构建 2026.12.06.131809，v1.1.16 更新，发布资产校验和本地 --version 已核实。此前为 2026.11.24.214335。继续保留 SABR 支持，不切换为 Stable/Nightly。
+bgutil-ytdlp-pot-provider server：2.0.2 + 上游 PR #287 本地补丁
 bgutil-ytdlp-pot-provider 插件：2.0.2
 bgutils-js：4.0.3
 Deno：2.9.7

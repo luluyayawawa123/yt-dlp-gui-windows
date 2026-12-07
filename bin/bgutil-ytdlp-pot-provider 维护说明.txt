@@ -1,7 +1,9 @@
 bgutil-ytdlp-pot-provider 维护说明
 ==============================
 
-当前内置版本（2026-11-30，v1.1.14）：官方 Provider server 和插件均为 2.0.2，bgutils-js 为 4.0.3，随软件携带的 Deno 为 2.9.7。本次按官方锁文件更新运行依赖，主要纳入安全修复，不改变获取 Token 的调用方式。
+当前内置版本（2026-12-07，v1.1.16）：Provider server 以官方 2.0.2 为基础，提前应用上游 PR #287；插件仍为官方 2.0.2，bgutils-js 为 4.0.3，Deno 为 2.9.7。未改变插件接口或依赖锁文件。
+
+本地补丁：server/src/session_manager.ts 始终以 JSDOM 的 navigator 替换运行时自带的 navigator，与上游 PR #287（b0b36eafd338aeb0dd54bd83c3715537b34709d6）一致。它针对可能导致 Token 无效的浏览器环境初始化问题，截至 2026-12-07 尚未合并。以后更新官方组件时，应核对是否已包含该修复，不要无意覆盖，也不要重复叠加。入口：https://github.com/Brainicism/bgutil-ytdlp-pot-provider/pull/287
 
 一、组件与位置
 --------------
